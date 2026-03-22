@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ai Là Gián Điệp - Offline</title>
+    <style>
+        :root { --primary: #3498db; --bg: #1a1a1a; --card: #2c3e50; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; text-align: center; margin: 0; padding: 20px; }
+        .hidden { display: none; }
+        .btn { background: var(--primary); color: white; border: none; padding: 15px 30px; border-radius: 8px; cursor: pointer; font-size: 16px; margin: 10px; width: 80%; max-width: 300px; }
+        .btn-danger { background: #c0392b; }
+        input { padding: 10px; width: 60px; border-radius: 5px; border: none; text-align: center; }
+        .card { background: var(--card); padding: 20px; border-radius: 15px; margin: 20px auto; max-width: 500px; }
+        .order-item { background: #34495e; padding: 10px; margin: 5px; border-radius: 5px; display: inline-block; }
+    </style>
+</head>
+<body>
+
+    <div id="setup-screen">
+        <h1>AI LÀ GIÁN ĐIỆP</h1>
+        <div class="card">
+            <p>Tổng người: <input type="number" id="total" value="4"></p>
+            <p>Gián điệp: <input type="number" id="spies" value="1"></p>
+            <p>Mũ trắng: <input type="number" id="whites" value="1"></p>
+        </div>
+        <button class="btn" onclick="setupNames()">NHẬP TÊN</button>
+    </div>
+
+    <div id="name-screen" class="hidden">
+        <h2>TÊN NGƯỜI CHƠI</h2>
+        <div id="name-inputs"></div>
+        <button class="btn" onclick="startGame()">BẮT ĐẦU</button>
+    </div>
+
+    <div id="reveal-screen" class="hidden">
+        <h2 id="current-name-display"></h2>
+        <div class="card">
+            <p id="word-display">Nhấn để xem từ...</p>
+        </div>
+        <button class="btn" id="reveal-btn" onclick="toggleReveal()">XEM TỪ</button>
+    </div>
+
+    <div id="game-screen" class="hidden">
+        <h2>THỨ TỰ TRẢ LỜI</h2>
+        <div id="order-display" style="margin-bottom: 20px;"></div>
+        <div id="vote-list"></div>
+        <button class="btn btn-danger" onclick="location.reload()">CHƠI VÁN MỚI</button>
+    </div>
+
+    <script>
+        let players = [];
+        let order = [];
+        let currentIdx = 0;
+        let isRevealed = false;
+        const wordPairs = [["Bún chả", "Bún đậu"], ["iPhone", "Samsung"], ["Đà Lạt", "Sa Pa"], ["Sơn Tùng", "Jack"]];
+
+        function setupNames() {
+            let total = document.getElementById('total').value;
+            let container = document.getElementById('name-inputs');
+            container.innerHTML = '';
+            for(let i=1; i<=total; i++) {
+                container.innerHTML += `<input type="text" id="name-${i}" value="Người chơi ${i}" style="width: 80%; margin: 5px;"><br>`;
+            }
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('name-screen').classList.remove('hidden');
+        }
+
+        function startGame() {
+            let total = parseInt(document.getElementById('total').value);
+            let spiesCount = parseInt(document.getElementById('spies').value);
+            let whitesCount = parseInt(document.getElementById('whites').value);
+            
+            let roles = [...Array(total - spiesCount - whitesCount).fill('Dân'), ...Array(spiesCount).fill('Gián'), ...Array(whitesCount).fill('Mũ trắng')];
+            roles.sort(() => Math.random() - 0.5);
+            
+            let pair = wordPairs[Math.floor(Math.random() * wordPairs.length)];
+            let flip = Math.random() > 0.5;
+            let wordA = flip ? pair[0] : pair[1];
+            let wordB = flip ? pair[1] : pair[0];
+
+            for(let i=1; i<=total; i++) {
+                let role = roles[i-1];
+                let word = (role === 'Dân') ? wordA : (role === 'Gián' ? wordB : '???');
+                players.push({ name: document.getElementById(`name-${i}`).value, role, word, alive: true });
+            }
+            
+            showReveal();
+        }
+
+        function showReveal() {
+            document.getElementById('name-screen').classList.add('hidden');
+            document.getElementById('reveal-screen').classList.remove('hidden');
+            document.getElementById('current-name-display').innerText = players[currentIdx].name;
+            document.getElementById('word-display').innerText = "Đưa máy cho " + players[currentIdx].name;
+            document.getElementById('reveal-btn').innerText = "XEM TỪ";
+            isRevealed = false;
+        }
+
+        function toggleReveal() {
+            if(!isRevealed) {
+                document.getElementById('word-display').innerText = "Từ của bạn: " + players[currentIdx].word;
+                document.getElementById('reveal-btn').innerText = "TIẾP TỤC";
+                isRevealed = true;
+            } else {
+                currentIdx++;
+                if(currentIdx < players.length) showReveal();
+                else startDiscussion();
+            }
+        }
+
+        function startDiscussion() {
+            document.getElementById('reveal-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            updateOrder();
+            updateVoteList();
+        }
+
+        function updateOrder() {
+            let alive = players.filter(p => p.alive).map(p => p.name);
+            alive.sort(() => Math.random() - 0.5);
+            document.getElementById('order-display').innerHTML = alive.map(name => `<span class="order-item">${name}</span>`).join(' ➔ ');
+        }
+
+        function updateVoteList() {
+            let container = document.getElementById('vote-list');
+            container.innerHTML = '';
+            players.forEach((p, idx) => {
+                let btn = document.createElement('button');
+                btn.className = 'btn';
+                btn.innerText = p.alive ? p.name : `💀 ${p.name} (Đã loại)`;
+                if(!p.alive) btn.style.opacity = "0.5";
+                btn.onclick = () => { if(p.alive && confirm('Loại ' + p.name + '?')) { p.alive = false; updateOrder(); updateVoteList(); alert(p.name + ' đã bị loại!'); }};
+                container.appendChild(btn);
+            });
+        }
+    </script>
+</body>
+</html>
